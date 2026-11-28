@@ -7,7 +7,17 @@ function create_database_if_needed(): void
     $c = app_config()['db'];
     if (!preg_match('/^[A-Za-z0-9_]+$/', $c['name'])) throw new RuntimeException('Database name may contain only letters, numbers, and underscores.');
     $server = new PDO('mysql:host=' . $c['host'] . ';charset=utf8mb4', $c['user'], $c['password'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-    $server->exec('CREATE DATABASE IF NOT EXISTS `' . $c['name'] . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    try {
+        $server->exec('CREATE DATABASE IF NOT EXISTS `' . $c['name'] . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    } catch (PDOException $createError) {
+        // Shared cPanel databases are usually created in the hosting panel, so
+        // the assigned database user may connect to the DB without CREATE DATABASE permission.
+        try {
+            new PDO('mysql:host=' . $c['host'] . ';dbname=' . $c['name'] . ';charset=utf8mb4', $c['user'], $c['password'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+        } catch (Throwable $connectError) {
+            throw new RuntimeException('Create the database in cPanel and grant its database user access, or allow this account to create databases.', 0, $createError);
+        }
+    }
 }
 
 try {

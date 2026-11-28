@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /api.php
+Disallow: /install.php
+
+Sitemap: https://biodata.nasirium.com/sitemap.xml

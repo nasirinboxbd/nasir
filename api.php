@@ -39,9 +39,11 @@ function validate_site_config(array $input): array
     foreach (['logo','favicon'] as $key) if (isset($brand[$key])) $saved['brand'][$key] = local_asset_url($brand[$key], $saved['brand'][$key]);
     $design = $input['design'] ?? [];
     $themes = ['midnight','pearl','emerald','rose','ocean','sakura','arctic','terracotta','royal','noir'];
-    $fonts = ['SolaimanLipi','Raleway','Playfair Display','Cinzel'];
+    $englishFonts = ['Raleway','Playfair Display','Cinzel'];
+    $banglaFonts = ['Hind Siliguri','Noto Sans Bengali','Baloo Da 2','Kalpurush','SolaimanLipi'];
     if (isset($design['theme']) && in_array($design['theme'], $themes, true)) $saved['design']['theme'] = $design['theme'];
-    if (isset($design['font']) && in_array($design['font'], $fonts, true)) $saved['design']['font'] = $design['font'];
+    if (isset($design['english_font']) && in_array($design['english_font'], $englishFonts, true)) $saved['design']['english_font'] = $design['english_font'];
+    if (isset($design['bangla_font']) && in_array($design['bangla_font'], $banglaFonts, true)) $saved['design']['bangla_font'] = $design['bangla_font'];
     foreach (['primary','secondary','accent'] as $key) {
         $value = $design['colors'][$key] ?? null;
         if (is_string($value) && preg_match('/^#[0-9a-f]{6}$/i', $value)) $saved['design']['colors'][$key] = strtolower($value);
@@ -61,7 +63,19 @@ function validate_site_config(array $input): array
     if (isset($input['sections']['visible']) && is_array($input['sections']['visible'])) {
         foreach ($known as $key) if (array_key_exists($key, $input['sections']['visible'])) $saved['sections']['visible'][$key] = (bool)$input['sections']['visible'][$key];
     }
-    foreach (['show_phone','show_email'] as $key) if (array_key_exists($key, $input['contact'] ?? [])) $saved['contact'][$key] = (bool)$input['contact'][$key];
+    foreach (['show_phone','show_email','show_facebook'] as $key) if (array_key_exists($key, $input['contact'] ?? [])) $saved['contact'][$key] = (bool)$input['contact'][$key];
+    $interaction = $input['interaction'] ?? [];
+    if (array_key_exists('click_sound', $interaction)) $saved['interaction']['click_sound'] = (bool)$interaction['click_sound'];
+    if (isset($interaction['sound_preset']) && in_array($interaction['sound_preset'], ['soft-chime','bubble-pop','sparkle','wood-tap'], true)) $saved['interaction']['sound_preset'] = $interaction['sound_preset'];
+    if (isset($interaction['cursor_emoji']) && in_array($interaction['cursor_emoji'], ['❤️','🩷','✨','🌸','⭐','💎','🦋','🌙'], true)) $saved['interaction']['cursor_emoji'] = $interaction['cursor_emoji'];
+    if (array_key_exists('block_print', $interaction)) $saved['interaction']['block_print'] = (bool)$interaction['block_print'];
+    if (isset($input['contact']['facebook_url'])) {
+        $facebookUrl = clean_text($input['contact']['facebook_url'], 500);
+        $parts = parse_url($facebookUrl);
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $validFacebookHost = $host === 'facebook.com' || $host === 'fb.com' || str_ends_with($host, '.facebook.com') || str_ends_with($host, '.fb.com');
+        $saved['contact']['facebook_url'] = filter_var($facebookUrl, FILTER_VALIDATE_URL) && ($parts['scheme'] ?? '') === 'https' && $validFacebookHost ? $facebookUrl : '';
+    }
     return $saved;
 }
 
@@ -86,6 +100,47 @@ function upload_image(array $file): array
     $destination = $cfg['upload_dir'] . '/' . $name;
     if (!move_uploaded_file($file['tmp_name'], $destination)) throw new RuntimeException('Could not store the uploaded image.');
     return ['path'=>$cfg['upload_url'] . '/' . $name, 'mime'=>$mime];
+}
+
+function media_library_items(bool $trashView = false): array
+{
+    $root = realpath(__DIR__ . '/assets');
+    if (!$root || !is_dir($root)) return [];
+    ensure_media_trash_table();
+    $trashRows = db()->query('SELECT path, deleted_at FROM media_trash')->fetchAll();
+    $trash = [];
+    foreach ($trashRows as $row) $trash[$row['path']] = $row['deleted_at'];
+    $site = load_site_config();
+    $usage = [];
+    foreach ([
+        'Logo' => $site['brand']['logo'] ?? '',
+        'Favicon' => $site['brand']['favicon'] ?? '',
+        'Share card' => $site['meta']['image'] ?? '',
+    ] as $label => $path) if (is_string($path) && $path !== '') $usage[$path][] = $label;
+    foreach (load_gallery() as $item) {
+        $path = (string)$item['image_path'];
+        $usage[$path][] = 'Gallery';
+    }
+    $items = [];
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    foreach ($iterator as $file) {
+        if (!$file->isFile()) continue;
+        $full = $file->getRealPath();
+        if (!$full || !str_starts_with($full, $root . DIRECTORY_SEPARATOR)) continue;
+        $info = @getimagesize($full);
+        if (!$info || !in_array($info['mime'] ?? '', ['image/jpeg','image/png','image/webp','image/gif'], true)) continue;
+        $path = 'assets/' . str_replace(DIRECTORY_SEPARATOR, '/', substr($full, strlen($root) + 1));
+        $isTrashed = isset($trash[$path]);
+        if ($isTrashed !== $trashView) continue;
+        $places = array_values(array_unique($usage[$path] ?? []));
+        $items[] = [
+            'path'=>$path,'filename'=>basename($full),'mime'=>$info['mime'],'bytes'=>(int)$file->getSize(),
+            'width'=>(int)$info[0],'height'=>(int)$info[1],'modified_at'=>gmdate(DATE_ATOM, (int)$file->getMTime()),
+            'usage'=>$places,'usage_count'=>count($places),'trashed'=>$isTrashed,'deleted_at'=>$trash[$path] ?? null,
+        ];
+    }
+    usort($items, static fn(array $a,array $b): int => strcmp($b['modified_at'],$a['modified_at']));
+    return $items;
 }
 
 $action = (string)($_GET['action'] ?? '');
@@ -124,7 +179,23 @@ try {
     }
     if ($action === 'admin-data' && $_SERVER['REQUEST_METHOD'] === 'GET') {
         require_admin();
-        json_response(['ok'=>true,'site'=>load_site_config(),'gallery'=>load_gallery(),'csrf'=>csrf_token(),'content_fields'=>content_fields()]);
+        json_response(['ok'=>true,'site'=>load_site_config(),'gallery'=>load_gallery(),'csrf'=>csrf_token(),'content_fields'=>content_fields(),'total_visits'=>total_visits()]);
+    }
+    if ($action === 'visitor-logs' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        require_admin();
+        ensure_visitor_log_table();
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $pageSize = 50;
+        $total = total_visits();
+        $pages = max(1, (int)ceil($total / $pageSize));
+        $page = min($page, $pages);
+        $offset = ($page - 1) * $pageSize;
+        $rows = db()->query("SELECT id, ip_address, device_type, browser, operating_system, user_agent, visited_at FROM visitor_logs ORDER BY id DESC LIMIT {$pageSize} OFFSET {$offset}")->fetchAll();
+        json_response(['ok'=>true,'rows'=>$rows,'page'=>$page,'pages'=>$pages,'total'=>$total]);
+    }
+    if ($action === 'media-list' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        require_admin();
+        json_response(['ok'=>true,'items'=>media_library_items(($_GET['view'] ?? '') === 'trash')]);
     }
     if ($action === 'logout' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         require_admin(); require_csrf();
@@ -153,9 +224,40 @@ try {
         require_admin(); require_csrf();
         if (!isset($_FILES['image'])) json_response(['ok'=>false,'error'=>'Choose an image first.'], 400);
         $uploaded = upload_image($_FILES['image']);
-        $kind = ($_POST['kind'] ?? '') === 'favicon' ? 'favicon' : 'logo';
-        $site = load_site_config(); $site['brand'][$kind] = $uploaded['path']; save_site_config($site);
+        $kind = (string)($_POST['kind'] ?? 'logo');
+        $site = load_site_config();
+        if ($kind === 'share') $site['meta']['image'] = $uploaded['path'];
+        else { $kind = $kind === 'favicon' ? 'favicon' : 'logo'; $site['brand'][$kind] = $uploaded['path']; }
+        save_site_config($site);
         json_response(['ok'=>true,'path'=>$uploaded['path'],'kind'=>$kind]);
+    }
+    if ($action === 'upload-media' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        require_admin(); require_csrf();
+        if (!isset($_FILES['image'])) json_response(['ok'=>false,'error'=>'Choose an image first.'], 400);
+        $uploaded = upload_image($_FILES['image']);
+        json_response(['ok'=>true,'path'=>$uploaded['path']]);
+    }
+    if ($action === 'media-use-share' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        require_admin(); require_csrf();
+        $path = request_json()['path'] ?? '';
+        if (!is_string($path) || !safe_local_asset($path)) json_response(['ok'=>false,'error'=>'Select a valid image from the media library.'], 400);
+        $site = load_site_config(); $site['meta']['image'] = $path; save_site_config($site);
+        json_response(['ok'=>true,'path'=>$path]);
+    }
+    if ($action === 'media-trash' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        require_admin(); require_csrf(); ensure_media_trash_table();
+        $path = request_json()['path'] ?? '';
+        if (!is_string($path) || !safe_local_asset($path)) json_response(['ok'=>false,'error'=>'Select a valid image from the media library.'], 400);
+        $stmt = db()->prepare('INSERT INTO media_trash (path, deleted_by) VALUES (?, ?) ON DUPLICATE KEY UPDATE deleted_at = CURRENT_TIMESTAMP, deleted_by = VALUES(deleted_by)');
+        $stmt->execute([$path, (int)$_SESSION['admin_id']]);
+        json_response(['ok'=>true,'path'=>$path]);
+    }
+    if ($action === 'media-restore' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        require_admin(); require_csrf(); ensure_media_trash_table();
+        $path = request_json()['path'] ?? '';
+        if (!is_string($path) || !safe_local_asset($path)) json_response(['ok'=>false,'error'=>'Select a valid image from the media library.'], 400);
+        db()->prepare('DELETE FROM media_trash WHERE path = ?')->execute([$path]);
+        json_response(['ok'=>true,'path'=>$path]);
     }
     if ($action === 'gallery-update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         require_admin(); require_csrf();

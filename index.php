@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 $liveSite = load_site_config();
+record_visitor();
 $baseUrl = rtrim(site_base_url(), '/') . '/';
 $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $publicAsset = static function (string $value) use ($baseUrl): string {
@@ -8,37 +9,48 @@ $publicAsset = static function (string $value) use ($baseUrl): string {
 };
 $pageTitle = (string)($liveSite['meta']['title'] ?? 'Marriage Biodata');
 $pageDescription = (string)($liveSite['meta']['description'] ?? 'Marriage biodata.');
-$pageUrl = (string)($liveSite['meta']['url'] ?? '') ?: $baseUrl;
+$pageUrl = (string)($liveSite['meta']['url'] ?? '') ?: 'https://biodata.nasirium.com/';
 $pageImage = $publicAsset((string)($liveSite['meta']['image'] ?? 'assets/preview.png'));
 $faviconUrl = $publicAsset((string)($liveSite['brand']['favicon'] ?? 'assets/favicon.png'));
+$contactSettings = $liveSite['contact'] ?? [];
+$phoneValue = (string)($liveSite['content']['contact.phone'] ?? '01709606135');
+$facebookUrl = (string)($contactSettings['facebook_url'] ?? '');
+$facebookParts = parse_url($facebookUrl);
+$facebookHost = strtolower((string)(is_array($facebookParts) ? ($facebookParts['host'] ?? '') : ''));
+if (!filter_var($facebookUrl, FILTER_VALIDATE_URL) || !is_array($facebookParts) || ($facebookParts['scheme'] ?? '') !== 'https' || !($facebookHost === 'facebook.com' || $facebookHost === 'fb.com' || str_ends_with($facebookHost, '.facebook.com') || str_ends_with($facebookHost, '.fb.com'))) $facebookUrl = '';
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= $escape($pageTitle) ?></title>
+<link rel="canonical" href="<?= $escape($pageUrl) ?>">
 <meta property="og:title" content="<?= $escape($pageTitle) ?>">
-
 <meta name="description" content="<?= $escape($pageDescription) ?>">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#100b20">
+<meta property="og:site_name" content="Nasirium">
+<meta property="og:locale" content="en_BD">
 <meta property="og:description" content="<?= $escape($pageDescription) ?>">
-
 <meta property="og:image" content="<?= $escape($pageImage) ?>">
-
+<meta property="og:image:alt" content="<?= $escape($pageTitle) ?>">
 <meta property="og:url" content="<?= $escape($pageUrl) ?>">
-
 <meta property="og:type" content="website">
-
-<!-- Optional but recommended -->
 <meta name="twitter:card" content="summary_large_image">
-
-<!-- Optional (better compatibility) -->
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="<?= $escape($pageTitle) ?>">
+<meta name="twitter:description" content="<?= $escape($pageDescription) ?>">
+<meta name="twitter:image" content="<?= $escape($pageImage) ?>">
+<meta name="twitter:image:alt" content="<?= $escape($pageTitle) ?>">
 <link id="site-favicon" rel="icon" href="<?= $escape($faviconUrl) ?>">
-<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,500;0,700;0,900;1,400;1,700&family=Raleway:wght@300;400;500;600&family=Scheherazade+New:wght@400;700&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@400;500;600;700&family=Cinzel:wght@400;600;700&family=Great+Vibes&family=Hind+Siliguri:wght@300;400;500;600;700&family=Noto+Sans+Bengali:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,700;0,900;1,400;1,700&family=Raleway:wght@300;400;500;600&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.msar.me/fonts/kalpurush/font.css">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+*[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 :root{
+  --font-en:'Raleway';--font-bn:'SolaimanLipi';
   --rose:#e8547a;--gold:#f0b840;--teal:#38d9c0;
   --lavender:#b07fff;--coral:#ff7e5f;--mint:#56e3a0;--sky:#4fc3f7;
   --bg:#0a0612;--bg2:#0f0a1e;
@@ -74,6 +86,8 @@ html{cursor:none}
 #bg-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
 
 body{background:var(--bg);font-family:'Raleway',sans-serif;color:var(--text);min-height:100vh;overflow-x:hidden}
+body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.admin-shortcut{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:10010;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 17px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:linear-gradient(135deg,#8458db,#5d45bc);color:#fff;text-decoration:none;font:700 .8rem 'Raleway',sans-serif;letter-spacing:.03em;box-shadow:0 10px 26px rgba(25,12,53,.42),inset 0 1px rgba(255,255,255,.25);backdrop-filter:blur(14px);transition:transform .2s,box-shadow .2s,filter .2s}.admin-shortcut span:first-child{font-size:1rem}.admin-shortcut:hover,.admin-shortcut:focus-visible{transform:translateY(-3px);filter:brightness(1.08);box-shadow:0 15px 32px rgba(25,12,53,.52),0 0 22px rgba(192,132,252,.32);outline:2px solid rgba(255,255,255,.7);outline-offset:3px}
 
 
 
@@ -316,6 +330,7 @@ body{background:var(--bg);font-family:'Raleway',sans-serif;color:var(--text);min
 .c-link.phone:hover{transform:translateY(-4px);box-shadow:0 8px 26px rgba(240,184,64,.3)}
 .c-link.email{border-color:rgba(176,127,255,.5);background:rgba(176,127,255,.1);color:var(--lavender)}
 .c-link.email:hover{transform:translateY(-4px);box-shadow:0 8px 26px rgba(176,127,255,.3)}
+.c-link.facebook{border-color:rgba(112,163,255,.52);background:rgba(59,130,246,.13);color:#9dc0ff}.c-link.facebook:hover{transform:translateY(-4px);box-shadow:0 8px 26px rgba(59,130,246,.28)}.facebook-mark{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1877f2;color:white;font-family:Arial,sans-serif;font-size:1rem;font-weight:800}
 
 /* ══ CLICK BURST ══ */
 .click-burst{position:fixed;pointer-events:none;z-index:9997;transform:translate(-50%,-50%)}
@@ -354,6 +369,7 @@ body{background:var(--bg);font-family:'Raleway',sans-serif;color:var(--text);min
 .gallery-heading{text-align:center;margin-bottom:22px}.gallery-kicker{font-family:'Cinzel',serif;font-size:.66rem;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}.gallery-title{font-family:'Playfair Display',serif;font-size:clamp(1.5rem,4vw,2.15rem);font-weight:500}.gallery-subtitle{margin-top:8px;font-size:.78rem;letter-spacing:.06em;color:var(--soft)}
 .gallery-stage{position:relative;max-width:700px;margin:auto;padding:12px;border-radius:24px;background:linear-gradient(135deg,rgba(240,184,64,.7),rgba(232,84,122,.65),rgba(176,127,255,.7),rgba(56,217,192,.6));box-shadow:0 18px 46px rgba(0,0,0,.42),0 0 36px rgba(176,127,255,.12)}.gallery-frame{position:relative;aspect-ratio:16/10;overflow:hidden;border:1px solid rgba(255,255,255,.25);border-radius:17px;background:#120c1d;touch-action:pan-y}
 .gallery-slide{position:absolute;inset:0;opacity:0;transform:scale(1.045);transition:opacity .7s ease,transform 1.1s cubic-bezier(.2,.75,.2,1);pointer-events:none}.gallery-slide.is-active{opacity:1;transform:scale(1);pointer-events:auto}.gallery-slide img{display:block;width:100%;height:100%;object-fit:cover}.gallery-caption{position:absolute;inset:auto 0 0;padding:44px 22px 18px;background:linear-gradient(transparent,rgba(8,5,15,.82));font-family:'Playfair Display',serif;font-size:clamp(1rem,3vw,1.35rem);color:#fff;text-shadow:0 2px 12px #000}
+@media(hover:hover) and (pointer:fine){.gallery-stage{perspective:1200px;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.75,.2,1),box-shadow .45s}.gallery-stage:hover{transform:translateY(-7px) rotateX(2.2deg) rotateY(-2deg);box-shadow:0 28px 62px rgba(0,0,0,.48),0 12px 38px rgba(176,127,255,.2)}.gallery-frame{transform-style:preserve-3d}.gallery-slide.is-active img{transition:transform .7s cubic-bezier(.2,.75,.2,1),filter .7s}.gallery-stage:hover .gallery-slide.is-active img{transform:translateZ(24px) scale(1.045);filter:saturate(1.09) contrast(1.025)}.gallery-stage::after{content:'';position:absolute;inset:1px;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(115deg,rgba(255,255,255,.22),transparent 34%,transparent 67%,rgba(255,255,255,.08));transform:translateZ(34px);transition:opacity .35s}.gallery-stage:hover::after{opacity:1}}
 .gallery-control{position:absolute;z-index:2;top:50%;display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(255,255,255,.4);border-radius:50%;background:rgba(10,6,18,.66);color:white;font-size:1.25rem;cursor:pointer;backdrop-filter:blur(10px);transition:transform .2s,background .2s,box-shadow .2s}.gallery-control:hover{transform:translateY(-50%) scale(1.08);background:rgba(232,84,122,.78);box-shadow:0 0 20px rgba(232,84,122,.35)}.gallery-prev{left:24px;transform:translateY(-50%)}.gallery-next{right:24px;transform:translateY(-50%)}
 .gallery-dots{display:flex;justify-content:center;gap:9px;margin-top:19px}.gallery-dot{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.35);cursor:pointer;transition:width .3s,background .3s,box-shadow .3s}.gallery-dot[aria-current="true"]{width:27px;border-radius:9px;background:linear-gradient(90deg,var(--gold),var(--rose));box-shadow:0 0 12px rgba(232,84,122,.4)}.gallery-count{text-align:center;margin-top:10px;font-size:.66rem;letter-spacing:.2em;color:rgba(240,234,216,.48)}
 /* PARTNER EXPECTATIONS */
@@ -369,11 +385,15 @@ body{background:var(--bg);font-family:'Raleway',sans-serif;color:var(--text);min
 .expectations-list strong{color:#ffd982;font-weight:700}
 .expectations-closing{margin:23px auto 0;padding:20px 18px 0;border-top:1px solid rgba(240,184,64,.2);color:#f5d99c}
 @font-face{font-family:'SolaimanLipi';src:url('assets/SolaimanLipi.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-:lang(bn){font-family:'SolaimanLipi',sans-serif}
+:lang(bn){font-family:var(--font-bn,'SolaimanLipi'),sans-serif!important}
+:lang(ar){font-family:'Scheherazade New',serif!important}
 @keyframes vibeGradient{to{background-position:240% center}}
 @media(prefers-reduced-motion:reduce){.expectations-heading span{animation:none}.expectations-list li{transition:none}}@media(max-width:600px){.gallery-section{padding:24px 12px 20px;border-radius:22px}.gallery-stage{padding:8px;border-radius:19px}.gallery-frame{aspect-ratio:4/3;border-radius:13px}.gallery-control{width:38px;height:38px}.gallery-prev{left:15px}.gallery-next{right:15px}.gallery-caption{padding:38px 15px 14px}}
 @media(prefers-reduced-motion:reduce){.gallery-slide{transition:opacity .2s}}
+@media(prefers-reduced-motion:reduce){.gallery-stage,.gallery-slide img{transition:none}.gallery-stage:hover,.gallery-stage:hover .gallery-slide.is-active img{transform:none;filter:none}.gallery-stage::after{display:none}}
 @media(max-width:600px){
+  .admin-shortcut{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));min-height:46px;padding:0 15px}
+  .header{padding-bottom:34px}.page{width:100%;max-width:100%;overflow:hidden}.section{padding-left:18px;padding-right:18px}.section-title{font-size:clamp(1.35rem,6vw,1.8rem)}.gallery-control{min-height:44px;min-width:44px}
   .page{padding:36px 12px 80px}
   .avatar-system{width:180px;height:180px}
   .avatar-photo{width:110px;height:110px}
@@ -386,23 +406,25 @@ body{background:var(--bg);font-family:'Raleway',sans-serif;color:var(--text);min
   .c-links{flex-direction:column;align-items:center}
   .c-link{width:100%;max-width:260px;justify-content:center}
 }
+@media(hover:none),(max-width:600px){#cursor-wrap,#cursor-ring{display:none!important}html{cursor:auto}.gallery-stage:hover{transform:none}.gallery-stage:hover .gallery-slide.is-active img{transform:none;filter:none}}
 @media(max-width:380px){
   .details-grid{grid-template-columns:1fr}
   .family-grid{grid-template-columns:1fr}
   .pref-grid{grid-template-columns:1fr 1fr}
 }
 /* ADMIN-CONTROLLED THEMES AND CAROUSEL PRESETS */
-body[data-theme="pearl"]{--bg:#f2efe8;--bg2:#fffdf7;--text:#242335;--soft:rgba(36,35,53,.68);--glass:rgba(255,255,255,.67);--glass2:rgba(255,255,255,.83);--border:rgba(68,58,80,.17)}
-body[data-theme="emerald"]{--bg:#061b18;--bg2:#0b2821;--text:#e8f7ed;--soft:rgba(232,247,237,.66);--glass:rgba(56,217,192,.06);--glass2:rgba(56,217,192,.11);--border:rgba(119,229,189,.18)}
-body[data-theme="rose"]{--bg:#210b19;--bg2:#301026;--text:#fff0f3;--soft:rgba(255,240,243,.68);--glass:rgba(255,145,177,.065);--glass2:rgba(255,145,177,.12);--border:rgba(255,174,196,.18)}
-body[data-theme="ocean"]{--bg:#071525;--bg2:#0b2038;--text:#edf6ff;--soft:rgba(237,246,255,.68);--glass:rgba(79,195,247,.06);--glass2:rgba(79,195,247,.12);--border:rgba(127,207,255,.19)}
-body[data-theme="pearl"] #bg-canvas,body[data-theme="emerald"] #bg-canvas,body[data-theme="rose"] #bg-canvas,body[data-theme="ocean"] #bg-canvas{opacity:.24}
+body[data-theme="pearl"] #bg-canvas,body[data-theme="emerald"] #bg-canvas,body[data-theme="rose"] #bg-canvas,body[data-theme="ocean"] #bg-canvas,body[data-theme="sakura"] #bg-canvas,body[data-theme="arctic"] #bg-canvas,body[data-theme="terracotta"] #bg-canvas,body[data-theme="royal"] #bg-canvas,body[data-theme="noir"] #bg-canvas{opacity:.2}
+body :lang(en){font-family:var(--font-en,'Raleway'),sans-serif!important}
 .gallery-stage[data-style="polaroid"]{padding:18px;background:linear-gradient(140deg,#f5e8c8,#fff9eb);border-radius:9px}.gallery-stage[data-style="polaroid"] .gallery-frame{border:8px solid #fffaf0;border-radius:3px;box-shadow:0 3px 12px #17101c40}.gallery-stage[data-style="polaroid"] .gallery-slide img{filter:saturate(.9)}
 .gallery-stage[data-style="cinematic"]{padding:5px;border-radius:13px}.gallery-stage[data-style="cinematic"] .gallery-frame{aspect-ratio:16/8;border-radius:9px}.gallery-frame[data-overlay="soft"] .gallery-caption{background:linear-gradient(transparent,rgba(26,18,32,.54))}.gallery-frame[data-overlay="dark"] .gallery-caption{background:linear-gradient(transparent,rgba(0,0,0,.94))}.gallery-frame[data-overlay="none"] .gallery-caption{background:rgba(8,5,15,.58)}
 @media(max-width:600px){.gallery-stage[data-style="polaroid"]{padding:10px}.gallery-stage[data-style="cinematic"] .gallery-frame{aspect-ratio:4/3}}
 </style>
 </head>
 <body>
+
+<?php if (!empty($_SESSION['admin_id'])): ?>
+<a class="admin-shortcut" href="<?= $escape(route_url('admin.dashboard')) ?>" aria-label="Open admin panel"><span aria-hidden="true">⚙</span><span class="admin-shortcut-label">Admin panel</span></a>
+<?php endif; ?>
 
 <div id="cursor-wrap"><span id="cursor-heart">❤️</span></div>
 <div id="cursor-ring"></div>
@@ -593,7 +615,6 @@ body[data-theme="pearl"] #bg-canvas,body[data-theme="emerald"] #bg-canvas,body[d
   </section>
   <!-- CONTACT -->
   <div class="contact" data-site-section="contact">
-    <div style="font-family:'Scheherazade New',serif;font-size:1.7rem;color:var(--gold);margin-bottom:14px;filter:drop-shadow(0 0 10px rgba(240,184,64,.5))">بِسْمِ اللهِ</div>
     <div class="contact-name"><span class="grad-text">Md. Nasir Uddin</span></div>
     <div class="contact-role">Assistant Authorized Officer · RAJUK · Civil Engineer – BUET</div>
     <div class="c-badges">
@@ -603,8 +624,9 @@ body[data-theme="pearl"] #bg-canvas,body[data-theme="emerald"] #bg-canvas,body[d
       <span class="c-badge">🩸 B+</span>
     </div>
     <div class="c-links">
-      <a href="tel:01709606135" class="c-link phone">📞 01709606135</a>
-      <a href="/cdn-cgi/l/email-protection#7917180a100b571a1c484e391e14181015571a1614" class="c-link email">✉️ <span class="__cf_email__" data-cfemail="0866697b617a266b6d393f486f65696164266b6765">[email&#160;protected]</span></a>
+      <a href="tel:<?= $escape(preg_replace('/[^+\d]/', '', $phoneValue)) ?>" class="c-link phone" <?= ($contactSettings['show_phone'] ?? true) ? '' : 'hidden' ?>>📞 <?= $escape($phoneValue) ?></a>
+      <a href="/cdn-cgi/l/email-protection#7917180a100b571a1c484e391e14181015571a1614" class="c-link email" <?= ($contactSettings['show_email'] ?? true) ? '' : 'hidden' ?>>✉️ <span class="__cf_email__" data-cfemail="0866697b617a266b6d393f486f65696164266b6765">[email&#160;protected]</span></a>
+      <a id="facebookProfileLink" href="<?= $escape($facebookUrl ?: '#') ?>" class="c-link facebook" target="_blank" rel="noopener noreferrer" <?= !empty($contactSettings['show_facebook']) && $facebookUrl !== '' ? '' : 'hidden' ?>><span class="facebook-mark" aria-hidden="true">f</span> Facebook profile</a>
     </div>
   </div>
 
@@ -612,17 +634,10 @@ body[data-theme="pearl"] #bg-canvas,body[data-theme="emerald"] #bg-canvas,body[d
 </div>
 
 <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+document.addEventListener('contextmenu',event=>event.preventDefault());
+document.addEventListener('copy',event=>event.preventDefault());
+document.addEventListener('cut',event=>event.preventDefault());
 // ═══ CURSOR ═══
-// A gentle two-note tap chime for mouse and touch presses.
-let tapAudio,lastTapSound=0;
-document.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||!e.isTrusted)return;
-  const now=performance.now();if(now-lastTapSound<90)return;lastTapSound=now;
-  try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;tapAudio=tapAudio||new AudioCtx();if(tapAudio.state==='suspended')tapAudio.resume();const t=tapAudio.currentTime;
-    [[660,0],[880,.075]].forEach(([freq,delay])=>{const osc=tapAudio.createOscillator(),gain=tapAudio.createGain();osc.type='sine';osc.frequency.setValueAtTime(freq,t+delay);gain.gain.setValueAtTime(.0001,t+delay);gain.gain.exponentialRampToValueAtTime(.055,t+delay+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+delay+.19);osc.connect(gain);gain.connect(tapAudio.destination);osc.start(t+delay);osc.stop(t+delay+.2)});
-  }catch(_){/* Audio is an optional enhancement. */}
-},{passive:true});
-
 const cw=document.getElementById('cursor-wrap'),cr=document.getElementById('cursor-ring');
 let mx=0,my=0,rx=0,ry=0;
 document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cw.style.left=mx+'px';cw.style.top=my+'px'});
@@ -633,6 +648,8 @@ document.querySelectorAll('a,button,.det,.fam-card,.hobby,.pref-card,.badge,.occ
 });
 
 // ═══ BG PARTICLES ═══
+const prefersLessMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const compactScreen=matchMedia('(max-width: 600px)').matches;
 const bgC=document.getElementById('bg-canvas'),bgX=bgC.getContext('2d');
 let W,H;
 function rsz(){W=bgC.width=window.innerWidth;H=bgC.height=window.innerHeight}
@@ -645,11 +662,11 @@ class St{constructor(){this.x=Math.random()*W;this.y=Math.random()*H;this.r=Math
 class Tr{constructor(x,y){this.x=x;this.y=y;this.r=Math.random()*2+.5;this.col=PC[Math.floor(Math.random()*PC.length)];this.vx=(Math.random()-.5)*3;this.vy=(Math.random()-.5)*3;this.life=1}update(){this.x+=this.vx;this.y+=this.vy;this.vx*=.94;this.vy*=.94;this.life-=.03}draw(){if(this.life<=0)return;bgX.save();bgX.globalAlpha=this.life*.65;bgX.beginPath();bgX.arc(this.x,this.y,this.r,0,Math.PI*2);bgX.fillStyle=this.col;bgX.shadowColor=this.col;bgX.shadowBlur=6;bgX.fill();bgX.restore()}}
 const ripples=[];
 function addRipple(x,y){ripples.push({x,y,r:0,a:1,col:PC[Math.floor(Math.random()*PC.length)]})}
-const bps=Array.from({length:170},()=>new P(true)),stars=Array.from({length:110},()=>new St());
+const bps=Array.from({length:prefersLessMotion?0:(compactScreen?42:170)},()=>new P(true)),stars=Array.from({length:prefersLessMotion?0:(compactScreen?34:110)},()=>new St());
 let trls=[],lastT=0;
 document.addEventListener('mousemove',e=>{const n=Date.now();if(n-lastT>30){lastT=n;for(let i=0;i<4;i++)trls.push(new Tr(e.clientX,e.clientY));if(trls.length>200)trls.splice(0,20)}});
 function drawBg(){bgX.clearRect(0,0,W,H);const g=bgX.createRadialGradient(W*.3,H*.2,0,W*.3,H*.2,W*.9);g.addColorStop(0,'rgba(22,8,44,.97)');g.addColorStop(.5,'rgba(10,6,18,.99)');g.addColorStop(1,'rgba(10,6,18,1)');bgX.fillStyle=g;bgX.fillRect(0,0,W,H);const mg=bgX.createRadialGradient(mX,mY,0,mX,mY,220);mg.addColorStop(0,'rgba(176,127,255,.05)');mg.addColorStop(1,'transparent');bgX.fillStyle=mg;bgX.fillRect(0,0,W,H);stars.forEach(s=>s.draw());bps.forEach(p=>{p.update();p.draw()});for(let i=0;i<bps.length;i++){for(let j=i+1;j<bps.length;j++){const dx=bps[i].x-bps[j].x,dy=bps[i].y-bps[j].y,d=Math.hypot(dx,dy);if(d<80){bgX.save();bgX.globalAlpha=(1-d/80)*.07;bgX.strokeStyle='rgba(240,184,64,1)';bgX.lineWidth=.5;bgX.beginPath();bgX.moveTo(bps[i].x,bps[i].y);bgX.lineTo(bps[j].x,bps[j].y);bgX.stroke();bgX.restore()}}}trls=trls.filter(p=>{p.update();p.draw();return p.life>0});for(let i=ripples.length-1;i>=0;i--){const rp=ripples[i];rp.r+=4;rp.a-=.035;if(rp.a<=0){ripples.splice(i,1);continue}bgX.save();bgX.globalAlpha=rp.a*.5;bgX.beginPath();bgX.arc(rp.x,rp.y,rp.r,0,Math.PI*2);bgX.strokeStyle=rp.col;bgX.lineWidth=2;bgX.shadowColor=rp.col;bgX.shadowBlur=12;bgX.stroke();bgX.restore()}requestAnimationFrame(drawBg)}
-drawBg();
+if(prefersLessMotion){bgC.hidden=true}else drawBg();
 
 // ═══ PER-SECTION PARTICLES ═══
 class SP{constructor(cw,ch,col){this.cw=cw;this.ch=ch;this.col=col;this.reset()}reset(){this.x=Math.random()*this.cw;this.y=Math.random()*this.ch;this.vx=(Math.random()-.5)*.6;this.vy=-(Math.random()*.5+.1);this.r=Math.random()*2.5+.5;this.al=Math.random()*.5+.15;this.life=Math.random();this.dec=Math.random()*.004+.001;this.tw=Math.random()*Math.PI*2;this.ts=Math.random()*.03+.01}update(){this.x+=this.vx;this.y+=this.vy;this.tw+=this.ts;this.life-=this.dec;if(this.life<=0||this.y<-5||this.x<-5||this.x>this.cw+5)this.reset()}draw(c){const a=this.al*this.life*(.7+.3*Math.sin(this.tw));c.save();c.globalAlpha=Math.max(0,a);c.beginPath();c.arc(this.x,this.y,this.r,0,Math.PI*2);c.fillStyle=this.col;c.shadowColor=this.col;c.shadowBlur=this.r*4;c.fill();c.restore()}}
@@ -664,11 +681,12 @@ function initSecCanvas(canvas,colorStr){
   d();
   new ResizeObserver(()=>{cw=canvas.width=canvas.offsetWidth;ch=canvas.height=canvas.offsetHeight;pts.forEach(p=>{p.cw=cw;p.ch=ch})}).observe(canvas.parentElement);
 }
-document.querySelectorAll('.spc').forEach(c=>{const col=c.closest('.section').dataset.pcol||'240,184,64';initSecCanvas(c,col)});
+if(!compactScreen&&!prefersLessMotion)document.querySelectorAll('.spc').forEach(c=>{const col=c.closest('.section').dataset.pcol||'240,184,64';initSecCanvas(c,col)});
 
 // ═══ CLICK EFFECTS ═══
 const CHE=['❤️','💖','💕','💗','💓','🌸','✨','💫','🌹','💒'];
 document.addEventListener('click',e=>{
+  if(matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches)return;
   const burst=document.createElement('div');burst.className='click-burst';burst.style.left=e.clientX+'px';burst.style.top=e.clientY+'px';document.body.appendChild(burst);
   for(let i=0;i<20;i++){const p=document.createElement('div');p.className='click-particle';const ang=(i/20)*Math.PI*2,dist=45+Math.random()*75;const dur=.5+Math.random()*.5,col=PC[Math.floor(Math.random()*PC.length)],sz=5+Math.random()*8;p.style.cssText=`width:${sz}px;height:${sz}px;background:${col};box-shadow:0 0 ${sz*2}px ${col};left:0;top:0;--tx:${Math.cos(ang)*dist}px;--ty:${Math.sin(ang)*dist}px;--dur:${dur}s;`;burst.appendChild(p)}
   setTimeout(()=>burst.remove(),1300);
@@ -696,14 +714,12 @@ function spawnFlyEmoji(){
   setTimeout(()=>el.remove(),(dur+delay)*1000+500);
 }
 // Spawn initial batch
-for(let i=0;i<28;i++) spawnFlyEmoji();
-setInterval(spawnFlyEmoji,1800);
+if(!prefersLessMotion){for(let i=0;i<(compactScreen?4:28);i++)spawnFlyEmoji();setInterval(spawnFlyEmoji,compactScreen?7500:1800)}
 
 // ═══ PETALS ═══
 const PET=['🌸','🌹','✿','🌺','❀','💮'];
 function spawnPetal(){const p=document.createElement('div');p.className='petal';p.textContent=PET[Math.floor(Math.random()*PET.length)];p.style.left=Math.random()*100+'vw';const dur=9+Math.random()*12,delay=Math.random()*5;p.style.animationDuration=dur+'s';p.style.animationDelay=delay+'s';p.style.fontSize=(.7+Math.random()*.8)+'rem';document.body.appendChild(p);setTimeout(()=>p.remove(),(dur+delay)*1000+500)}
-for(let i=0;i<16;i++)spawnPetal();
-setInterval(spawnPetal,3000);
+if(!prefersLessMotion){for(let i=0;i<(compactScreen?3:16);i++)spawnPetal();setInterval(spawnPetal,compactScreen?9000:3000)}
 
 // ═══ SCROLL REVEAL ═══
 const obs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')})},{threshold:.1});

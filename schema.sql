@@ -22,3 +22,22 @@ CREATE TABLE IF NOT EXISTS gallery (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX gallery_order (sort_order, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS visitor_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ip_address VARCHAR(45) NOT NULL,
+  device_type VARCHAR(40) NOT NULL,
+  browser VARCHAR(120) NOT NULL,
+  operating_system VARCHAR(80) NOT NULL,
+  user_agent VARCHAR(512) NOT NULL,
+  visited_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX visitor_logs_time (visited_at, id),
+  INDEX visitor_logs_ip (ip_address)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS media_trash (
+  path VARCHAR(500) NOT NULL PRIMARY KEY,
+  deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  deleted_by INT UNSIGNED NOT NULL,
+  INDEX media_trash_date (deleted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

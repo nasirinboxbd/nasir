@@ -157,15 +157,16 @@ function default_site_config(): array
     $content = [];
     foreach (content_fields() as $key => $field) $content[$key] = $field[1];
     return [
-        'meta' => ['title' => 'Md. Nasir Uddin — Marriage Biodata', 'description' => 'Marriage biodata of Md. Nasir Uddin.', 'url' => '', 'image' => 'assets/preview.png'],
+        'meta' => ['title' => 'Md. Nasir Uddin — Marriage Biodata', 'description' => 'Marriage biodata of Md. Nasir Uddin.', 'url' => 'https://biodata.nasirium.com/', 'image' => 'assets/preview.png'],
         'brand' => ['logo' => 'assets/profile.jpg', 'favicon' => 'assets/favicon.png'],
-        'design' => ['theme' => 'midnight', 'font' => 'SolaimanLipi', 'colors' => ['primary' => '#e8547a', 'secondary' => '#f0b840', 'accent' => '#38d9c0'], 'carousel' => ['style' => 'elegant', 'interval' => 6000, 'overlay' => 'gradient']],
+        'design' => ['theme' => 'midnight', 'english_font' => 'Raleway', 'bangla_font' => 'SolaimanLipi', 'colors' => ['primary' => '#e8547a', 'secondary' => '#f0b840', 'accent' => '#38d9c0'], 'carousel' => ['style' => 'elegant', 'interval' => 6000, 'overlay' => 'gradient']],
         'content' => $content,
         'sections' => [
             'order' => ['header','personal','occupation','education','intro','family','hobbies','partner','gallery','expectations','contact','footer'],
             'visible' => ['header'=>true,'personal'=>true,'occupation'=>true,'education'=>true,'intro'=>true,'family'=>true,'hobbies'=>true,'partner'=>true,'gallery'=>true,'expectations'=>true,'contact'=>true,'footer'=>true],
         ],
-        'contact' => ['show_phone' => true, 'show_email' => true],
+        'contact' => ['show_phone' => true, 'show_email' => true, 'facebook_url' => '', 'show_facebook' => false],
+        'interaction' => ['click_sound' => true, 'sound_preset' => 'soft-chime', 'cursor_emoji' => '❤️', 'block_print' => true],
     ];
 }
 
@@ -174,7 +175,13 @@ function load_site_config(): array
     try {
         $row = db()->query('SELECT config_json FROM site_config WHERE id = 1')->fetch();
         if ($row && ($saved = json_decode($row['config_json'], true)) && is_array($saved)) {
-            return array_replace_recursive(default_site_config(), $saved);
+            $config = array_replace_recursive(default_site_config(), $saved);
+            if (empty($config['meta']['url'])) $config['meta']['url'] = 'https://biodata.nasirium.com/';
+            $legacyFont = $saved['design']['font'] ?? null;
+            if (!isset($saved['design']['english_font']) && in_array($legacyFont, ['Raleway','Playfair Display','Cinzel'], true)) $config['design']['english_font'] = $legacyFont;
+            if (!isset($saved['design']['bangla_font']) && $legacyFont === 'SolaimanLipi') $config['design']['bangla_font'] = 'SolaimanLipi';
+            unset($config['design']['font']);
+            return $config;
         }
     } catch (Throwable $e) {
         // The setup page explains how to initialize the database.
@@ -190,6 +197,97 @@ function load_gallery(bool $visibleOnly = false): array
         $sql .= ' ORDER BY sort_order ASC, id ASC';
         return db()->query($sql)->fetchAll();
     } catch (Throwable $e) { return []; }
+}
+
+function ensure_visitor_log_table(): void
+{
+    static $ready = false;
+    if ($ready) return;
+    db()->exec('CREATE TABLE IF NOT EXISTS visitor_logs (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        ip_address VARCHAR(45) NOT NULL,
+        device_type VARCHAR(40) NOT NULL,
+        browser VARCHAR(120) NOT NULL,
+        operating_system VARCHAR(80) NOT NULL,
+        user_agent VARCHAR(512) NOT NULL,
+        visited_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX visitor_logs_time (visited_at, id),
+        INDEX visitor_logs_ip (ip_address)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    $ready = true;
+}
+
+function visitor_request_details(): array
+{
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) $ip = 'Unknown';
+    $ua = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 512);
+    $browser = 'Unknown browser';
+    $version = '';
+    foreach ([
+        'Microsoft Edge' => '/(?:EdgA?|EdgiOS)\/([\d.]+)/i',
+        'Opera' => '/(?:OPR|Opera)\/([\d.]+)/i',
+        'Samsung Internet' => '/SamsungBrowser\/([\d.]+)/i',
+        'Firefox' => '/(?:Firefox|FxiOS)\/([\d.]+)/i',
+        'Chrome' => '/(?:Chrome|CriOS)\/([\d.]+)/i',
+        'Safari' => '/Version\/([\d.]+).*Safari/i',
+    ] as $name => $pattern) {
+        if (preg_match($pattern, $ua, $match)) { $browser = $name; $version = $match[1]; break; }
+    }
+    if (preg_match('/bot|crawler|spider|slurp|preview/i', $ua)) $device = 'Bot / crawler';
+    elseif (preg_match('/iPad|Tablet|Kindle|Silk/i', $ua) || (stripos($ua, 'Android') !== false && stripos($ua, 'Mobile') === false)) $device = 'Tablet';
+    elseif (preg_match('/iPhone|iPod|Windows Phone|Android.*Mobile|\bMobi\b/i', $ua)) $device = 'Phone';
+    else $device = 'Laptop / desktop';
+    if (preg_match('/Windows NT 10/i', $ua)) $os = 'Windows 10/11';
+    elseif (preg_match('/Windows NT 6\.1/i', $ua)) $os = 'Windows 7';
+    elseif (preg_match('/Windows/i', $ua)) $os = 'Windows';
+    elseif (preg_match('/Android/i', $ua)) $os = 'Android';
+    elseif (preg_match('/iPhone|iPad|iPod/i', $ua)) $os = 'iOS / iPadOS';
+    elseif (preg_match('/Mac OS X|Macintosh/i', $ua)) $os = 'macOS';
+    elseif (preg_match('/CrOS/i', $ua)) $os = 'ChromeOS';
+    elseif (preg_match('/Linux/i', $ua)) $os = 'Linux';
+    else $os = 'Other';
+    return ['ip_address'=>$ip,'device_type'=>$device,'browser'=>$browser . ($version !== '' ? ' ' . $version : ''),'operating_system'=>$os,'user_agent'=>$ua];
+}
+
+function record_visitor(): void
+{
+    if (!empty($_SESSION['admin_id'])) return;
+    try {
+        if (isset($_COOKIE['nasir_visitor'])) {
+            $script = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+            $cookiePath = rtrim(dirname($script), '/.');
+            setcookie('nasir_visitor', '', ['expires'=>time()-3600,'path'=>($cookiePath === '' ? '' : $cookiePath) . '/','secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off','httponly'=>true,'samesite'=>'Lax']);
+        }
+        ensure_visitor_log_table();
+        $details = visitor_request_details();
+        $visitedAt = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $stmt = db()->prepare('INSERT INTO visitor_logs (ip_address, device_type, browser, operating_system, user_agent, visited_at) VALUES (?, ?, ?, ?, ?, ?)');
+        $stmt->execute([$details['ip_address'],$details['device_type'],$details['browser'],$details['operating_system'],$details['user_agent'],$visitedAt]);
+    } catch (Throwable $e) {
+        // Visitor analytics should never prevent the public page from loading.
+    }
+}
+
+function total_visits(): int
+{
+    try {
+        ensure_visitor_log_table();
+        return (int)db()->query('SELECT COUNT(*) FROM visitor_logs')->fetchColumn();
+    } catch (Throwable $e) { return 0; }
+}
+
+function ensure_media_trash_table(): void
+{
+    static $ready = false;
+    if ($ready) return;
+    db()->exec('CREATE TABLE IF NOT EXISTS media_trash (
+        path VARCHAR(500) NOT NULL PRIMARY KEY,
+        deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        deleted_by INT UNSIGNED NOT NULL,
+        INDEX media_trash_date (deleted_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    $ready = true;
 }
 
 function json_response(array $body, int $status = 200): never
