@@ -1,0 +1,8 @@
+DirectoryIndex index.php
+Options -Indexes
+RewriteEngine On
+RewriteRule ^api/backup/?$ api.php?action=backup [QSA,L]
+RewriteRule ^api/([A-Za-z0-9_-]+)/?$ api.php?action=$1 [QSA,L]
+<FilesMatch "^(config\.local\.php|schema\.sql|README\.DEPLOY\.md)$">
+  Require all denied
+</FilesMatch>
